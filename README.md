@@ -6,10 +6,10 @@ Labo local de continuité de service et de reprise après panne avec Docker Comp
 
 Une sauvegarde non testée ne garantit pas la reprise d'activité. Ce labo démontre un cycle complet et reproductible sur poste Windows (Docker Desktop, conteneurs Linux) :
 
-1. **Déploiement isolé** : un service PostgreSQL interne sur un réseau Docker privé (`internal: true`), sans port exposé sur l'hôte ni sur Internet.
-2. **Sauvegarde horodatée** : export logique (`pg_dump`) stocké localement dans `backups/` (ignoré par Git).
+1. **Déploiement isolé et durci** : un service PostgreSQL interne sur un réseau Docker privé (`internal: true`), sans port exposé, avec `no-new-privileges:true` et `cap_drop: ALL` (seules les capabilities nécessaires à l'initialisation sont conservées).
+2. **Sauvegarde horodatée et intègre** : export logique (`pg_dump`) stocké dans `backups/` avec empreinte **SHA-256** (`.sha256`), le tout ignoré par Git.
 3. **Simulation de panne** : arrêt ciblé du seul conteneur `db`, sans toucher aux autres services.
-4. **Restauration prouvée** : import de la sauvegarde dans un conteneur jetable distinct, vérification du nombre de lignes et d'une donnée témoin (`CTRL-2026`), puis mesure du temps observé en labo.
+4. **Restauration prouvée** : vérification de l'empreinte SHA-256, import dans un conteneur jetable distinct, contrôle du nombre de lignes et d'une donnée témoin (`CTRL-2026`), puis mesure du temps observé en labo.
 
 ## Schéma simple
 

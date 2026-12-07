@@ -3,6 +3,15 @@ services:
     image: postgres:16-alpine
     container_name: infra-recovery-db
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-lab_continuity}
       POSTGRES_USER: ${POSTGRES_USER:-lab_admin}

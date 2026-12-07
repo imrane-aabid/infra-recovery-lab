@@ -21,6 +21,16 @@ if (-not (Test-Path $BackupFile)) {
     throw "Fichier de sauvegarde introuvable : $BackupFile"
 }
 
+$hashFile = "$BackupFile.sha256"
+if (Test-Path $hashFile) {
+    $expectedHash = (Get-Content $hashFile -Raw).Trim()
+    $actualHash = (Get-FileHash -Path $BackupFile -Algorithm SHA256).Hash
+    if ($expectedHash -ne $actualHash) {
+        throw "Échec de vérification d'intégrité SHA-256 pour $BackupFile"
+    }
+    Write-Host "Intégrité SHA-256 vérifiée avant restauration."
+}
+
 $tempContainer = 'infra-recovery-restore-test'
 $testDb = 'restore_verify'
 $testUser = 'restore_admin'

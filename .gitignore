@@ -4,6 +4,7 @@
 
 # Sauvegardes réelles (ne jamais publier)
 backups/*.sql
+backups/*.sha256
 backups/*.dump
 backups/*.tar.gz
 

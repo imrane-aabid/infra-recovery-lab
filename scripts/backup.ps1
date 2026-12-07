@@ -38,7 +38,12 @@ try {
         throw "La sauvegarde ne contient pas la table attendue (demo_assets)."
     }
 
+    $hash = (Get-FileHash -Path $backupPath -Algorithm SHA256).Hash
+    $hashFile = "$backupPath.sha256"
+    Set-Content -Path $hashFile -Value $hash -Encoding ASCII
+
     Write-Host "Sauvegarde créée et vérifiée : $backupPath ($($fileInfo.Length) octets)"
+    Write-Host "Empreinte SHA-256 enregistrée : $hashFile"
 }
 finally {
     Pop-Location
