@@ -1,0 +1,11 @@
+# Secrets et configuration locale
+.env
+.env.local
+
+# Sauvegardes réelles (ne jamais publier)
+backups/*.sql
+backups/*.dump
+backups/*.tar.gz
+
+# Journaux locaux
+*.log
