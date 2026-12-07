@@ -1,96 +1,49 @@
-# infra-recovery-lab
+# Sauvegarde et restauration PostgreSQL après une panne
 
-Labo local de continuité de service et de reprise après panne avec Docker Compose et PostgreSQL, orienté cybersécurité défensive (réseau isolé, aucun port exposé, validation de sauvegarde sur instance jetable).
+**Une sauvegarde est-elle vraiment utilisable ?** Ce labo permet de s’entraîner à arrêter une base PostgreSQL, à restaurer sa sauvegarde dans une instance séparée et à vérifier que les données reviennent. L’exercice fonctionne en local avec Docker Compose, PowerShell et cinq lignes fictives : aucune base de production n’est nécessaire.
 
-## Le problème et ce que démontre le labo
+> **État du projet :** la configuration Docker Compose et la syntaxe des quatre scripts PowerShell ont été vérifiées. Le scénario complet n’a pas encore été exécuté : Docker Desktop n’était pas démarré lors de la vérification.
 
-Une sauvegarde non testée ne garantit pas la reprise d'activité. Ce labo démontre un cycle complet et reproductible sur poste Windows (Docker Desktop, conteneurs Linux) :
+## Le scénario en quatre étapes
 
-1. **Déploiement isolé et durci** : un service PostgreSQL interne sur un réseau Docker privé (`internal: true`), sans port exposé, avec `no-new-privileges:true` et `cap_drop: ALL` (seules les capabilities nécessaires à l'initialisation sont conservées).
-2. **Sauvegarde horodatée et intègre** : export logique (`pg_dump`) stocké dans `backups/` avec empreinte **SHA-256** (`.sha256`), le tout ignoré par Git.
-3. **Simulation de panne** : arrêt ciblé du seul conteneur `db`, sans toucher aux autres services.
-4. **Restauration prouvée** : vérification de l'empreinte SHA-256, import dans un conteneur jetable distinct, contrôle du nombre de lignes et d'une donnée témoin (`CTRL-2026`), puis mesure du temps observé en labo.
+1. **Sauvegarder** la base avec `pg_dump` et enregistrer une empreinte SHA-256.
+2. **Simuler la panne** en arrêtant uniquement le conteneur PostgreSQL du labo.
+3. **Restaurer** la sauvegarde dans une instance temporaire, sans modifier la base d’origine.
+4. **Vérifier** l’intégrité du fichier, les cinq lignes attendues et la donnée témoin `CTRL-2026` ; relever le temps de restauration.
 
-## Schéma simple
+La base principale tourne sur un réseau Docker interne sans port publié. La sauvegarde et le fichier `.env` ne sont pas suivis dans Git.
 
-```text
-[Poste Windows / PowerShell]
-        |
-        |  (docker compose exec / pg_dump)
-        v
-+---------------------------------------+
-| Réseau Docker privé (internal: true)  |
-|  +---------------------------------+  |
-|  | infra-recovery-db (PostgreSQL)  |  |---> Volume persistant: pg_data
-|  +---------------------------------+  |
-+---------------------------------------+
-        |
-        |  Sauvegarde -> backups/backup-YYYYMMDD-HHmmss.sql
-        v
-+---------------------------------------+
-| Conteneur jetable (restore-test.ps1)  |---> Vérifie 5 lignes + CTRL-2026
-+---------------------------------------+
-```
+## Reproduire le labo
 
-## Commandes pour reproduire
+**Prérequis :** un poste Windows, PowerShell et Docker Desktop démarré avec les conteneurs Linux. Utiliser uniquement des données fictives.
 
-### 1. Préparer l'environnement local (sans secret dans Git)
+Depuis la racine du dépôt :
+
 ```powershell
 .\scripts\init-env.ps1
-```
-
-### 2. Démarrer le service et vérifier sa disponibilité
-```powershell
 docker compose up -d
 docker compose ps
 docker compose exec -T db pg_isready -U lab_admin -d lab_continuity
-```
-
-### 3. Créer une sauvegarde horodatée
-```powershell
 .\scripts\backup.ps1
-```
-
-### 4. Simuler une panne et constater l'arrêt
-```powershell
 .\scripts\simulate-outage.ps1
-```
-
-### 5. Restaurer sur une instance jetable et vérifier les données
-```powershell
 .\scripts\restore-test.ps1
-```
-
-### 6. Relancer le service principal
-```powershell
 docker compose start db
 ```
 
-## Preuves de test et état d'exécution
+Attendre que PostgreSQL soit prêt avant de lancer la sauvegarde. Les cinq lignes et la donnée témoin sont les **résultats attendus**, pas un résultat déjà mesuré.
 
-Les vérifications statiques suivantes ont été exécutées sur ce dépôt :
-- Validation de la configuration Docker Compose (`docker compose config -q`).
-- Vérification syntaxique PowerShell des 4 scripts dans `scripts/`.
-- Vérification des liens internes du `README.md` et de l'exclusion de `.env` et `backups/*.sql` par `.gitignore`.
+## Documentation
 
-Les tests d'exécution Docker (`up`, `backup.ps1`, `simulate-outage.ps1`, `restore-test.ps1`) **n'ont pas pu être exécutés** lors de la création du dépôt car le démon Docker Desktop n'était pas démarré sur le poste (`npipe:////./pipe/dockerDesktopLinuxEngine` introuvable).
-
-## Documentation complémentaire
-
-- [Compte rendu de panne](docs/incident-report.md)
 - [Guide de restauration](docs/restore-guide.md)
-- [Fiche de préparation à l'entretien (5 Q/R)](docs/interview-prep.md)
+- [Scénario d’incident et contrôles attendus](docs/incident-report.md)
+- [Questions pour expliquer le projet en entretien](docs/interview-prep.md)
 
-## Limites du labo et passage en production
+## Ce qui changerait en production
 
-Ce labo est un exercice pédagogique sur poste unique. Avant un déploiement réel, il faudrait ajouter :
-- Le chiffrement et l'externalisation des sauvegardes hors de la machine hôte (règle 3-2-1).
-- Un coffre-fort de secrets (au lieu d'un fichier `.env` local).
-- Une supervision avec alertes automatiques et des comptes à privilèges séparés.
-- Le temps mesuré par `restore-test.ps1` est une mesure de labo sur 5 lignes fictives, pas un engagement de production (RTO).
+Cet exercice ne valide aucun délai de reprise en production. Il faudrait notamment chiffrer et externaliser les sauvegardes, gérer les secrets séparément, superviser le service et répéter les tests de restauration.
 
-## Retour d'expérience (stage) et transposition cloud
+Projet personnel de BTS CIEL réalisé avec assistance IA, distinct de mon stage et sans donnée interne à une organisation.
 
-Lors de mon stage au support informatique d'une mairie, j'ai préparé et déployé des postes Windows 11 via PXE/WDS/MDT, participé avec mon encadrant au diagnostic d'un incident Active Directory et renseigné les informations de suivi du parc. Ce dépôt est un exercice distinct réalisé après le stage avec assistance IA, sans aucune donnée interne ni déploiement cloud en production.
+---
 
-Ce qui se transpose au cloud (IaaS/PaaS) : l'isolation réseau (sous-réseaux privés sans exposition publique), l'automatisation des sauvegardes et surtout le test régulier de restauration sur une instance isolée avant de considérer une sauvegarde comme fiable.
+Local PostgreSQL backup and disaster recovery lab: simulate an outage, restore a SQL backup to a separate Docker instance, and verify sample data with PowerShell.
